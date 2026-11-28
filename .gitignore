@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+output/graficos/*.png
+output/reportes/*
+!output/graficos/.gitkeep
+!output/reportes/.gitkeep
