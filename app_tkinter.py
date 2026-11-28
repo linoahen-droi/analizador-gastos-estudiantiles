@@ -44,13 +44,43 @@ class AplicacionTk:
         self.datos: tuple = ()
         self._imagenes: dict[str, ImageTk.PhotoImage] = {}
 
-        self.root.title("Analizador de Gastos Estudiantiles y Ahorro")
-        self.root.geometry("1180x760")
-        self.root.minsize(980, 640)
+        self.root.title("FinSight · Analítica de Gastos Estudiantiles")
+        self.root.geometry("1280x820")
+        self.root.minsize(1024, 680)
+        self.root.configure(bg="#F8FAFC")
 
+        self._aplicar_estilo()
         self._construir_menu()
         self._construir_interfaz()
         self.cargar_datos(self.ruta_csv, generar_si_falta=True)
+
+    def _aplicar_estilo(self) -> None:
+        """Aplica un tema corporativo claro con acentos azules (ttk 'clam')."""
+        estilo = ttk.Style()
+        estilo.theme_use("clam")
+        estilo.configure(".", background="#F8FAFC", foreground="#0F172A", font=("Segoe UI", 10))
+        estilo.configure("TFrame", background="#F8FAFC")
+        estilo.configure("TLabel", background="#F8FAFC", foreground="#0F172A")
+        estilo.configure("TLabelframe", background="#FFFFFF", bordercolor="#E2E8F0")
+        estilo.configure("TLabelframe.Label", background="#FFFFFF", foreground="#1D4ED8", font=("Segoe UI", 10, "bold"))
+        estilo.configure("TButton", background="#1D4ED8", foreground="#FFFFFF", borderwidth=0, padding=(12, 7), font=("Segoe UI", 10, "bold"))
+        estilo.map("TButton", background=[("active", "#1E40AF")], foreground=[("active", "#FFFFFF")])
+        estilo.configure("Header.TFrame", background="#0F172A")
+        estilo.configure("Header.TLabel", background="#0F172A", foreground="#FFFFFF", font=("Segoe UI", 17, "bold"))
+        estilo.configure("SubHeader.TLabel", background="#0F172A", foreground="#93C5FD", font=("Segoe UI", 9))
+        estilo.configure("Status.TLabel", background="#0F172A", foreground="#CBD5E1", font=("Segoe UI", 9))
+        estilo.configure("TNotebook", background="#F8FAFC", borderwidth=0)
+        estilo.configure(
+            "TNotebook.Tab",
+            background="#E2E8F0",
+            foreground="#475569",
+            padding=(16, 9),
+            font=("Segoe UI", 10, "bold"),
+            borderwidth=0,
+        )
+        estilo.map("TNotebook.Tab", background=[("selected", "#1D4ED8")], foreground=[("selected", "#FFFFFF")])
+        estilo.configure("Treeview", background="#FFFFFF", fieldbackground="#FFFFFF", foreground="#0F172A", rowheight=25)
+        estilo.configure("Treeview.Heading", background="#EEF2FF", foreground="#1E3A8A", font=("Segoe UI", 9, "bold"))
 
     # ------------------------------------------------------------------ menú
     def _construir_menu(self) -> None:
@@ -72,14 +102,17 @@ class AplicacionTk:
         contenedor = ttk.Frame(self.root, padding=12)
         contenedor.pack(fill=tk.BOTH, expand=True)
 
-        cabecera = ttk.Frame(contenedor)
-        cabecera.pack(fill=tk.X, pady=(0, 10))
+        cabecera = ttk.Frame(contenedor, style="Header.TFrame", padding=(20, 14))
+        cabecera.pack(fill=tk.X, pady=(0, 12))
+        titulo_bloque = ttk.Frame(cabecera, style="Header.TFrame")
+        titulo_bloque.pack(side=tk.LEFT)
+        ttk.Label(titulo_bloque, text="FinSight", style="Header.TLabel").pack(anchor=tk.W)
         ttk.Label(
-            cabecera,
-            text="🎓 Analizador de Gastos Estudiantiles y Ahorro",
-            font=("Segoe UI", 16, "bold"),
-        ).pack(side=tk.LEFT)
-        self.etiqueta_estado = ttk.Label(cabecera, text="Sin datos", foreground="#555555")
+            titulo_bloque,
+            text="ANALÍTICA DE GASTOS ESTUDIANTILES · PROYECTO FINAL",
+            style="SubHeader.TLabel",
+        ).pack(anchor=tk.W)
+        self.etiqueta_estado = ttk.Label(cabecera, text="Sin datos", style="Status.TLabel")
         self.etiqueta_estado.pack(side=tk.RIGHT)
 
         self.notebook = ttk.Notebook(contenedor)

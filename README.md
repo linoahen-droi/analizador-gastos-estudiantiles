@@ -16,7 +16,8 @@ Proyecto final en Python orientado a analizar hábitos de gasto universitario, d
 │   └── README_DATASET.md            # Guía de columnas y carga desde Kaggle
 ├── docs/
 │   ├── ANALISIS_Y_DISENO.md         # Análisis de requisitos, casos de borde y paradigmas
-│   └── INFORME_FINAL.md             # Informe ejecutivo y técnico para entrega
+│   ├── INFORME_FINAL.md             # Informe ejecutivo y técnico para entrega
+│   └── GUIA_PARA_AMIGOS.md          # Comandos para que el equipo vea y levante el proyecto
 ├── output/
 │   ├── graficos/                    # Gráficos PNG generados por Matplotlib
 │   └── reportes/                    # CSV enriquecido, diagnósticos, perfiles de riesgo y resumen
@@ -51,7 +52,7 @@ Proyecto final en Python orientado a analizar hábitos de gasto universitario, d
 - **Paradigma Lógico**: inferencia declarativa sobre `HechosFinancieros` y reglas `R01`–`R08` basadas en la regla 50/30/20.
 - **Pandas & NumPy**: enriquecimiento con `apply(lambda ...)`, filtros combinados, `groupby`, `np.mean`, `np.median`, `np.percentile`, `np.corrcoef`, `np.arange` y proyección compuesta.
 - **Analítica inteligente**: puntaje de riesgo ponderado (0-100) con desglose de factores, detección de anomalías por rango intercuartílico (IQR) con respaldo por desviación estándar, cálculo de fondo de emergencia y metas de ahorro, y plan de acción ordenado por impacto/esfuerzo.
-- **Interfaces**: Streamlit (dashboard web con KPIs, filtros, pestañas, diagnósticos, simulador y descarga CSV) y Tkinter (ventana con `Notebook`, `Treeview`, `Canvas` Matplotlib e imágenes PIL).
+- **Interfaces**: Streamlit (dashboard FinSight con sistema visual corporativo: hero, KPI cards, gráficos interactivos Altair, tableros de riesgo y planes de acción) y Tkinter (tema corporativo con `Notebook`, `Treeview`, `Canvas` Matplotlib e imágenes PIL).
 - **Robustez**: logging centralizado e idempotente, saneamiento de CSV, casos de borde cubiertos y 28 pruebas automatizadas.
 
 ---
@@ -118,3 +119,13 @@ Con el dataset incluido (120 registros, semilla 42) el sistema reporta aproximad
 - Correlación positiva entre ingreso y ahorro, y un porcentaje significativo de estudiantes en déficit.
 
 Consulta `docs/INFORME_FINAL.md` para el análisis detallado y `docs/ANALISIS_Y_DISENO.md` para la justificación de paradigmas y casos de borde.
+
+---
+
+## Compartir con tu equipo
+
+La guía completa con comandos para clonar, instalar, levantar el proyecto y trabajar en grupo está en **`docs/GUIA_PARA_AMIGOS.md`**.
+
+- Verlo sin instalar (misma Wi‑Fi): `http://192.168.1.2:8501`
+- Clonar: `git clone https://github.com/linoahen-droi/analizador-gastos-estudiantiles.git`
+- Levantar: `.\.venv\Scripts\python.exe -m streamlit run app_streamlit.py`
