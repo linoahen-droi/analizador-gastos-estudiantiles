@@ -119,6 +119,40 @@ ESTILO = f"""
   padding:.26rem .68rem; border-radius:8px; font-size:.72rem; margin-right:.4rem; color:#EFF6FF;
 }}
 
+.hero-login {{
+  background:linear-gradient(120deg,#2563EB 0%,#0891B2 55%,#16A34A 100%);
+  padding:1.55rem 2rem;
+}}
+.hero-login p {{ font-size:.98rem; color:#EFF6FF; }}
+.hero-emoji {{ position:absolute; right:2.2rem; top:1.1rem; display:flex; gap:.5rem; }}
+.hero-emoji span {{
+  font-size:1.8rem; display:inline-block; animation:flotar 3.5s ease-in-out infinite;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.18));
+}}
+.hero-emoji span:nth-child(2) {{ animation-delay:.4s; }}
+.hero-emoji span:nth-child(3) {{ animation-delay:.8s; }}
+.hero-emoji span:nth-child(4) {{ animation-delay:1.2s; }}
+@keyframes flotar {{ 0%,100% {{ transform:translateY(0) rotate(-3deg); }} 50% {{ transform:translateY(-9px) rotate(3deg); }} }}
+
+.demo-grid {{ display:grid; gap:.65rem; }}
+.demo-card {{
+  background:white; border:1px solid var(--c); border-left:5px solid var(--c);
+  border-radius:13px; padding:.7rem .9rem; display:flex; align-items:center; gap:.85rem;
+  box-shadow:0 8px 20px -16px rgba(15,23,42,.5); transition:transform .2s ease, box-shadow .2s ease;
+  animation:flotar-demo 4s ease-in-out infinite;
+}}
+.demo-card:nth-child(2) {{ animation-delay:.6s; }}
+.demo-card:nth-child(3) {{ animation-delay:1.2s; }}
+.demo-card:hover {{ transform:translateY(-4px) scale(1.02); box-shadow:0 14px 26px -14px rgba(15,23,42,.45); }}
+@keyframes flotar-demo {{ 0%,100% {{ transform:translateY(0); }} 50% {{ transform:translateY(-3px); }} }}
+.demo-icon {{
+  width:38px; height:38px; flex:none; border-radius:11px; background:var(--c); color:white;
+  display:flex; align-items:center; justify-content:center; font-size:1.2rem;
+}}
+.demo-info strong {{ display:block; color:{NAVY}; font-size:.92rem; }}
+.demo-info span {{ display:block; color:{SLATE}; font-size:.78rem; margin-top:.1rem; }}
+.demo-info code {{ background:#EFF6FF; color:{AZUL}; padding:.05rem .35rem; border-radius:5px; font-size:.78rem; }}
+
 .brand {{ display:flex; align-items:center; gap:.7rem; padding:.5rem .2rem .9rem; }}
 .brand-mark {{
   width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,{AZUL},{CIAN});
@@ -240,10 +274,22 @@ def _inicializar_sesion() -> None:
         _cargar_en_sesion(RUTA_DATASET_DEFECTO, regenerar=False)
 
 
-def _hero(titulo_extra: str = "", subtitulo_extra: str = "") -> None:
-    """Encabezado corporativo de la plataforma."""
-    st.html(
-        f"""
+def _hero(titulo_extra: str = "", subtitulo_extra: str = "", modo_login: bool = False) -> None:
+    """Encabezado corporativo de la plataforma.
+
+    En la pantalla de acceso se usa una versión más ligera y alegre: sin
+    insignia técnica ni etiquetas, con una animación decorativa de emojis.
+    """
+    if modo_login:
+        contenido = """
+        <div class="hero hero-login">
+          <h1>FinSight <span>|</span> Plataforma Inteligente de Gastos Estudiantiles</h1>
+          <p>✨ Entra y descubre en segundos cuánto puedes ahorrar este mes.</p>
+          <div class="hero-emoji"><span>🎓</span><span>💡</span><span>📊</span><span>✨</span></div>
+        </div>
+        """
+    else:
+        contenido = f"""
         <div class="hero">
           <span class="hero-badge">Proyecto final · Lenguaje de programación {titulo_extra}</span>
           <h1>FinSight <span>|</span> Plataforma Inteligente de Gastos Estudiantiles</h1>
@@ -254,9 +300,8 @@ def _hero(titulo_extra: str = "", subtitulo_extra: str = "") -> None:
             <span>Motor Inteligente</span><span>Streamlit</span>
           </div>
         </div>
-        {subtitulo_extra}
         """
-    )
+    st.html(contenido + subtitulo_extra)
 
 
 def _kpi(label: str, valor: str, nota: str, icono: str, acento: str, suave: str) -> str:
@@ -466,9 +511,34 @@ def _renderizar_apartado_significado() -> None:
         st.dataframe(pd.DataFrame(PARADIGMAS_GUIA), width="stretch", hide_index=True)
 
 
+def _tarjetas_demo(cuentas: list[dict[str, str]]) -> None:
+    """Muestra las cuentas demo como tarjetas animadas en lugar de una tabla."""
+    estilos = {
+        "Administrador": ("🛡️", AZUL),
+        "Estudiante": ("🎓", VERDE),
+        "Evaluador": ("📝", AMARILLO),
+        "Invitado": ("👋", CIAN),
+    }
+    tarjetas = []
+    for cuenta in cuentas:
+        emoji, color = estilos.get(cuenta["rol"], ("👤", AZUL))
+        tarjetas.append(
+            f"""
+            <div class="demo-card" style="--c:{color};">
+              <div class="demo-icon">{emoji}</div>
+              <div class="demo-info">
+                <strong>{escape(cuenta['rol'])}</strong>
+                <span>@{escape(cuenta['usuario'])} · <code>{escape(cuenta['contrasena'])}</code></span>
+              </div>
+            </div>
+            """
+        )
+    st.html(f'<div class="demo-grid">{"".join(tarjetas)}</div>')
+
+
 def _pantalla_login(gestor: GestorUsuarios) -> None:
     """Pantalla de inicio de sesión y registro conectada al panel principal."""
-    _hero("· Acceso Seguro")
+    _hero(modo_login=True)
     st.write("")
 
     col_form, col_demo = st.columns([1.15, 0.85], gap="large")
@@ -516,18 +586,9 @@ def _pantalla_login(gestor: GestorUsuarios) -> None:
 
     with col_demo:
         st.subheader("Acceso rápido para pruebas y amigos")
-        st.caption("Usa cualquiera de estas cuentas precargadas o inicia sesión en un clic:")
+        st.caption("Elige una cuenta y entra con un clic, o inicia sesión arriba:")
         cuentas = gestor.obtener_cuentas_demo()
-        st.dataframe(
-            pd.DataFrame(
-                [
-                    {"Usuario": c["usuario"], "Contraseña": c["contrasena"], "Rol": c["rol"]}
-                    for c in cuentas
-                ]
-            ),
-            width="stretch",
-            hide_index=True,
-        )
+        _tarjetas_demo(cuentas)
 
         c1, c2 = st.columns(2)
         with c1:
