@@ -1,36 +1,61 @@
-r"""Plataforma web profesional del Analizador de Gastos Estudiantiles y Ahorro.
+"""Plataforma web inteligente FinSight con Login conectado al Panel Analítico.
 
 Ejecutar desde Visual Studio Code:
-    .\.venv\Scripts\python.exe -m streamlit run app_streamlit.py
+    .\\.venv\\Scripts\\python.exe -m streamlit run app_streamlit.py
 
-Diseño: sistema visual corporativo (hero, KPI cards, gráficos interactivos
-con Altair, tableros de riesgo y planes de acción) sobre el mismo núcleo
-analítico de la consola y la aplicación de escritorio.
+Integra autenticación segura (Login y Registro), carga dinámica de CSV,
+panel analítico multiparadigma (POO, Funcional y Lógico), Pandas, NumPy,
+Altair/Matplotlib, evaluador personal en vivo y apartado explicativo
+"¿Qué significa?".
 """
 
 from __future__ import annotations
 
+from html import escape
+import json
 from pathlib import Path
+import tempfile
 
 import altair as alt
 import pandas as pd
 import streamlit as st
+from streamlit.components.v1 import html as componente_html
 
 from main import RUTA_DATASET_DEFECTO, inicializar_datos
+from src.analisis.asistente import construir_contexto, resumen_plataforma, responder, sugerencias
 from src.analisis.estadisticas_np import calcular_metricas_numpy, proyectar_ahorro_compuesto
-from src.analisis.procesador_pd import filtrar_dataframe, resumen_por_carrera, tabla_gastos_por_categoria
-from src.analisis.recomendador_inteligente import InformeCohorte, PerfilRiesgo
+from src.analisis.procesador_pd import (
+    filtrar_dataframe,
+    resumen_por_anio,
+    resumen_por_carrera,
+    resumen_por_metodo_pago,
+    tabla_gastos_por_categoria,
+)
+from src.analisis.recomendador_inteligente import (
+    InformeCohorte,
+    PerfilRiesgo,
+    evaluar_cohorte,
+    evaluar_estudiante,
+)
+from src.auth.gestor_usuarios import GestorUsuarios, UsuarioSesion
 from src.datos.cargador import generar_dataset_ejemplo
+from src.modelos.estudiante import CATEGORIAS_GASTO, NOMBRES_CATEGORIAS_ES, Estudiante
 from src.paradigmas.funcional import calcular_resumen_reduce
 from src.paradigmas.logico import MotorInferenciaFinanciera
-from src.visualizacion.graficos import generar_todos_los_graficos
-from src.visualizacion.tablas_consola import formatear_diagnostico
 from src.utils.logging_config import configurar_logging
+from src.visualizacion.graficos import generar_todos_los_graficos
+from src.visualizacion.guia_significado import (
+    ESTADOS_SALUD_GUIA,
+    GLOSARIO_INDICADORES,
+    PARADIGMAS_GUIA,
+    REGLAS_LOGICAS_GUIA,
+)
+from src.visualizacion.tablas_consola import formatear_diagnostico
 
 
 configurar_logging()
 st.set_page_config(
-    page_title="FinSight · Analítica de Gastos Estudiantiles",
+    page_title="FinSight · Plataforma Inteligente de Gastos Estudiantiles",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -70,15 +95,15 @@ ESCALA_RIESGO = alt.Scale(
 ESTILO = f"""
 <style>
 .stApp {{ background: linear-gradient(180deg, #F8FAFC 0%, #EEF2FF 100%); }}
-.block-container {{ padding: 1.4rem 2.4rem 3rem; max-width: 1560px; }}
+.block-container {{ padding: 1.4rem 2.2rem 3rem; max-width: 1560px; }}
 
 .hero {{
   background: linear-gradient(120deg, #0F172A 0%, #1D4ED8 62%, #0891B2 100%);
-  color: white; padding: 2rem 2.4rem; border-radius: 20px; position: relative;
+  color: white; padding: 1.85rem 2.2rem; border-radius: 20px; position: relative;
   overflow: hidden; box-shadow: 0 22px 45px -24px rgba(29,78,216,.75);
 }}
 .hero::after {{
-  content:""; position:absolute; right:-70px; top:-110px; width:300px; height:300px;
+  content:""; position:absolute; right:-70px; top:-110px; width:280px; height:280px;
   border-radius:50%; background: rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.10);
 }}
 .hero-badge {{
@@ -86,15 +111,15 @@ ESTILO = f"""
   padding:.32rem .85rem; border-radius:99px; font-size:.7rem; font-weight:700;
   letter-spacing:.14em; text-transform:uppercase;
 }}
-.hero h1 {{ font-size:2.15rem; font-weight:760; letter-spacing:-.035em; margin:.7rem 0 .35rem; }}
+.hero h1 {{ font-size:2.05rem; font-weight:760; letter-spacing:-.035em; margin:.65rem 0 .35rem; }}
 .hero h1 span {{ color:#93C5FD; }}
-.hero p {{ color:#DBEAFE; max-width:800px; line-height:1.65; margin:.2rem 0 1rem; }}
+.hero p {{ color:#DBEAFE; max-width:820px; line-height:1.6; margin:.2rem 0 .9rem; }}
 .hero-tags span {{
   display:inline-block; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18);
-  padding:.28rem .7rem; border-radius:8px; font-size:.72rem; margin-right:.4rem; color:#EFF6FF;
+  padding:.26rem .68rem; border-radius:8px; font-size:.72rem; margin-right:.4rem; color:#EFF6FF;
 }}
 
-.brand {{ display:flex; align-items:center; gap:.7rem; padding:.6rem .2rem 1rem; }}
+.brand {{ display:flex; align-items:center; gap:.7rem; padding:.5rem .2rem .9rem; }}
 .brand-mark {{
   width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,{AZUL},{CIAN});
   color:white; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.1rem;
@@ -102,6 +127,18 @@ ESTILO = f"""
 }}
 .brand strong {{ display:block; font-size:1.05rem; color:{NAVY}; letter-spacing:-.02em; }}
 .brand small {{ display:block; font-size:.68rem; color:{SLATE}; letter-spacing:.08em; text-transform:uppercase; }}
+
+.user-card {{
+  background:white; border:1px solid {BORDE}; border-left:4px solid {VERDE};
+  border-radius:12px; padding:.75rem .9rem; margin-bottom:.8rem;
+}}
+.user-card strong {{ display:block; color:{NAVY}; font-size:.92rem; }}
+.user-card span {{ font-size:.76rem; color:{SLATE}; }}
+
+.login-card {{
+  background:white; border:1px solid {BORDE}; border-radius:18px; padding:1.5rem;
+  box-shadow:0 16px 36px -24px rgba(15,23,42,.35);
+}}
 
 .kpi {{
   background:white; border:1px solid {BORDE}; border-left:4px solid var(--accent);
@@ -115,7 +152,7 @@ ESTILO = f"""
   display:flex; align-items:center; justify-content:center;
 }}
 .kpi-icon svg {{ width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }}
-.kpi-value {{ font-size:1.75rem; font-weight:760; color:{NAVY}; margin-top:.45rem; letter-spacing:-.03em; }}
+.kpi-value {{ font-size:1.7rem; font-weight:760; color:{NAVY}; margin-top:.45rem; letter-spacing:-.03em; }}
 .kpi-note {{ font-size:.74rem; color:{SLATE}; margin-top:.15rem; }}
 
 .seccion {{ margin:.4rem 0 1rem; }}
@@ -125,6 +162,15 @@ ESTILO = f"""
 .insight {{
   background:#F8FAFC; border:1px solid {BORDE}; border-left:4px solid var(--accent);
   border-radius:10px; padding:.75rem .95rem; margin-bottom:.55rem; font-size:.88rem; color:#334155;
+}}
+.glosario-card {{
+  background:white; border:1px solid {BORDE}; border-radius:13px; padding:1rem 1.1rem;
+  margin-bottom:.75rem; box-shadow:0 6px 18px -14px rgba(15,23,42,.25);
+}}
+.glosario-card h4 {{ margin:0 0 .25rem; color:{NAVY}; font-size:.98rem; }}
+.glosario-formula {{
+  display:inline-block; background:#EFF6FF; color:{AZUL}; padding:.18rem .55rem;
+  border-radius:6px; font-size:.75rem; font-weight:650; margin-bottom:.45rem;
 }}
 .pill {{
   display:inline-block; padding:.22rem .6rem; border-radius:99px; font-size:.7rem;
@@ -140,11 +186,23 @@ ESTILO = f"""
 .accion-titulo {{ font-weight:700; color:{NAVY}; font-size:.92rem; }}
 .accion-impacto {{ font-size:.8rem; font-weight:750; color:{VERDE}; white-space:nowrap; }}
 .accion-desc {{ font-size:.82rem; color:{SLATE}; margin-top:.4rem; line-height:1.5; }}
+.chat-bubble {{
+  background:white; border:1px solid {BORDE}; border-radius:13px;
+  padding:.75rem 1rem; margin-bottom:.6rem; font-size:.88rem; line-height:1.55; color:#334155;
+}}
+.chat-bubble.usuario {{
+  background:#EFF6FF; border-color:#BFDBFE; color:#1E3A8A; margin-left:12%;
+}}
+.chat-bubble.asistente {{ margin-right:12%; border-left:4px solid {CIAN}; }}
+.voz-card {{
+  background:linear-gradient(120deg,#0F172A,#1D4ED8); color:white; border-radius:14px;
+  padding:1rem 1.1rem; margin-top:.8rem;
+}}
 .footer {{ text-align:center; color:{SLATE}; font-size:.75rem; padding:1.6rem 0 .4rem; }}
 
 [data-testid="stMetric"] {{ background:white; border:1px solid {BORDE}; border-radius:12px; padding:.7rem .9rem; }}
 .stTabs [data-baseweb="tab-list"] {{ gap:.35rem; background:#EEF2FF; padding:.4rem; border-radius:13px; }}
-.stTabs [data-baseweb="tab"] {{ border-radius:9px; padding:.5rem .9rem; font-weight:650; color:#475569; }}
+.stTabs [data-baseweb="tab"] {{ border-radius:9px; padding:.48rem .85rem; font-weight:650; color:#475569; }}
 .stTabs [aria-selected="true"] {{ background:white !important; color:{AZUL} !important; box-shadow:0 2px 10px rgba(15,23,42,.08); }}
 section[data-testid="stSidebar"] {{ background:linear-gradient(180deg,#F1F5F9,#FFFFFF); border-right:1px solid {BORDE}; }}
 </style>
@@ -159,7 +217,7 @@ ICONOS = {
 }
 
 
-def _cargar_en_sesion(ruta: str, regenerar: bool) -> None:
+def _cargar_en_sesion(ruta: str | Path, regenerar: bool = False) -> None:
     """Carga (o regenera) el dataset y guarda los objetos en session_state."""
     ruta_csv = Path(ruta)
     if regenerar or not ruta_csv.exists():
@@ -174,34 +232,29 @@ def _cargar_en_sesion(ruta: str, regenerar: bool) -> None:
         st.session_state["informe"],
     ) = datos
     st.session_state["ruta_activa"] = str(ruta_csv)
-    st.success(f"Dataset cargado correctamente: {ruta_csv}")
 
 
 def _inicializar_sesion() -> None:
-    """Carga inicial solo la primera vez que se abre la aplicación."""
+    """Carga inicial de datos solo la primera vez que se abre la aplicación."""
     if "df" not in st.session_state:
-        _cargar_en_sesion(str(RUTA_DATASET_DEFECTO), regenerar=False)
+        _cargar_en_sesion(RUTA_DATASET_DEFECTO, regenerar=False)
 
 
-def _hero(reporte) -> None:
+def _hero(titulo_extra: str = "", subtitulo_extra: str = "") -> None:
     """Encabezado corporativo de la plataforma."""
     st.html(
         f"""
         <div class="hero">
-          <span class="hero-badge">Proyecto final · Lenguaje de programación</span>
-          <h1>FinSight <span>|</span> Analítica de Gastos Estudiantiles</h1>
-          <p>Plataforma de inteligencia financiera para detectar déficit, medir el riesgo,
-             encontrar gastos atípicos y diseñar planes de ahorro personalizados.</p>
+          <span class="hero-badge">Proyecto final · Lenguaje de programación {titulo_extra}</span>
+          <h1>FinSight <span>|</span> Plataforma Inteligente de Gastos Estudiantiles</h1>
+          <p>Analiza hábitos de gasto universitario, detecta déficit y consumos atípicos,
+             calcula riesgo financiero y genera planes de ahorro personalizados con Python multiparadigma.</p>
           <div class="hero-tags">
-            <span>POO + Funcional + Lógico</span><span>Pandas</span><span>NumPy</span>
-            <span>Matplotlib</span><span>Streamlit</span>
+            <span>Login + Panel</span><span>POO + Funcional + Lógico</span><span>Pandas &amp; NumPy</span>
+            <span>Motor Inteligente</span><span>Streamlit</span>
           </div>
         </div>
-        <div style="margin-top:.55rem; font-size:.78rem; color:{SLATE};">
-          Fuente: <strong>{reporte.ruta_archivo}</strong> · {reporte.registros_validos} registros ·
-          {reporte.valores_nulos_corregidos} nulos corregidos ·
-          {reporte.valores_negativos_corregidos} negativos ajustados
-        </div>
+        {subtitulo_extra}
         """
     )
 
@@ -361,10 +414,242 @@ def _grafico_dispersion(df: pd.DataFrame) -> alt.Chart:
     )
 
 
-def main() -> None:
-    """Punto de entrada de la plataforma web."""
+def _renderizar_apartado_significado() -> None:
+    """Renderiza el apartado pedagógico '¿Qué significa?' dentro del panel."""
+    _seccion(
+        "¿Qué significa cada indicador y regla de FinSight?",
+        "Guía rápida para entender métricas, estados financieros, reglas lógicas y paradigmas aplicados.",
+    )
+
+    col_izq, col_der = st.columns([1.15, 0.85])
+    with col_izq:
+        st.subheader("Glosario de métricas")
+        for item in GLOSARIO_INDICADORES:
+            st.html(
+                f'<div class="glosario-card">'
+                f'<h4>{item["termino"]}</h4>'
+                f'<span class="glosario-formula">{item["formula"]}</span>'
+                f'<p style="margin:.2rem 0; color:#334155; font-size:.86rem;">{item["significado"]}</p>'
+                f'<small style="color:{SLATE};"><strong>Ejemplo:</strong> {item["ejemplo"]}</small>'
+                f'</div>'
+            )
+
+    with col_der:
+        st.subheader("Estados de salud financiera")
+        for est in ESTADOS_SALUD_GUIA:
+            color = est["color"]
+            st.html(
+                f'<div class="insight" style="--accent:{color};">'
+                f'{_pill(est["estado"], color, color + "1A")} &nbsp; '
+                f'<strong>{est["criterio"]}</strong><br/>'
+                f'<span style="font-size:.83rem; color:#475569;">{est["significado"]}</span>'
+                f'</div>'
+            )
+
+        st.subheader("Regla práctica 50 / 30 / 20")
+        st.html(
+            f'<div class="glosario-card">'
+            f'<h4>Cómo distribuir tu ingreso mensual</h4>'
+            f'<p style="margin:.25rem 0; font-size:.86rem; color:#334155;">'
+            f'<strong>50% Esenciales:</strong> vivienda, alimentación, transporte, salud y útiles.<br/>'
+            f'<strong>30% Discrecionales:</strong> entretenimiento, tecnología, cuidado personal y varios.<br/>'
+            f'<strong>20% Ahorro:</strong> fondo de emergencia y metas personales.</p>'
+            f'</div>'
+        )
+
+    st.divider()
+    _seccion("Reglas Lógicas (R01–R08) y Paradigmas de Programación", "Cómo razona el sistema por dentro")
+    col_r, col_p = st.columns(2)
+    with col_r:
+        st.dataframe(pd.DataFrame(REGLAS_LOGICAS_GUIA), width="stretch", hide_index=True)
+    with col_p:
+        st.dataframe(pd.DataFrame(PARADIGMAS_GUIA), width="stretch", hide_index=True)
+
+
+def _pantalla_login(gestor: GestorUsuarios) -> None:
+    """Pantalla de inicio de sesión y registro conectada al panel principal."""
+    _hero("· Acceso Seguro")
+    st.write("")
+
+    col_form, col_demo = st.columns([1.15, 0.85], gap="large")
+    with col_form:
+        tab_login, tab_registro = st.tabs(["Iniciar sesión", "Crear cuenta nueva"])
+
+        with tab_login:
+            st.subheader("Conecta con tu Panel Inteligente")
+            with st.form("form_login", clear_on_submit=False):
+                usuario = st.text_input("Usuario", placeholder="ej. admin o estudiante")
+                contrasena = st.text_input("Contraseña", type="password", placeholder="Ingresa tu contraseña")
+                entrar = st.form_submit_button("Ingresar al Panel", type="primary", width="stretch")
+
+            if entrar:
+                sesion = gestor.autenticar(usuario, contrasena)
+                if sesion:
+                    st.session_state["usuario_sesion"] = sesion
+                    st.success(f"Bienvenido, {sesion.nombre_completo}. Conectando al panel...")
+                    st.rerun()
+                else:
+                    st.error("Usuario o contraseña incorrectos. Verifica o usa una cuenta demo.")
+
+        with tab_registro:
+            st.subheader("Registra tu cuenta de estudiante o equipo")
+            with st.form("form_registro"):
+                nuevo_user = st.text_input("Nombre de usuario", placeholder="ej. maria.perez")
+                nuevo_nombre = st.text_input("Nombre completo", placeholder="ej. María Pérez")
+                nuevo_correo = st.text_input("Correo (opcional)", placeholder="maria@universidad.edu")
+                nuevo_rol = st.selectbox("Rol", ["Estudiante", "Evaluador", "Invitado"])
+                nueva_pass = st.text_input("Contraseña (mín. 6 caracteres)", type="password")
+                crear = st.form_submit_button("Registrarme", width="stretch")
+
+            if crear:
+                ok, mensaje = gestor.registrar(
+                    usuario=nuevo_user,
+                    nombre_completo=nuevo_nombre,
+                    correo=nuevo_correo,
+                    contrasena=nueva_pass,
+                    rol=nuevo_rol,
+                )
+                if ok:
+                    st.success(mensaje)
+                else:
+                    st.warning(mensaje)
+
+    with col_demo:
+        st.subheader("Acceso rápido para pruebas y amigos")
+        st.caption("Usa cualquiera de estas cuentas precargadas o inicia sesión en un clic:")
+        cuentas = gestor.obtener_cuentas_demo()
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Usuario": c["usuario"], "Contraseña": c["contrasena"], "Rol": c["rol"]}
+                    for c in cuentas
+                ]
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("Entrar como Admin", width="stretch"):
+                sesion = gestor.autenticar("admin", "FinSight2026!")
+                if sesion:
+                    st.session_state["usuario_sesion"] = sesion
+                    st.rerun()
+        with c2:
+            if st.button("Entrar como Estudiante", width="stretch"):
+                sesion = gestor.autenticar("estudiante", "Ahorro2026!")
+                if sesion:
+                    st.session_state["usuario_sesion"] = sesion
+                    st.rerun()
+
+        with st.expander("¿Qué es FinSight y qué verás al entrar?"):
+            st.markdown(
+                """
+                - **Panel conectado**: al iniciar sesión accedes a indicadores KPI, filtros en vivo,
+                  tablas comparativas, diagnóstico lógico (`R01`–`R08`) y puntaje de riesgo `0–100`.
+                - **Evaluador personal**: ingresa tus propios gastos del mes para recibir recomendaciones.
+                - **Apartado "¿Qué significa?"**: guía clara dentro del panel para entender cada métrica y paradigma.
+                """
+            )
+
+    st.html('<div class="footer">FinSight · Acceso autenticado conectado al Panel Analítico</div>')
+
+
+def _reproductor_voz(texto: str) -> None:
+    """Muestra un reproductor que narra el texto con la voz del navegador."""
+    seguro = json.dumps(texto, ensure_ascii=False)
+    componente_html(
+        f"""
+        <div style="font-family:'Segoe UI',sans-serif; background:linear-gradient(120deg,#0F172A,#1D4ED8);
+                    color:#fff; padding:14px 16px; border-radius:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong style="font-size:14px;">🔊 Voz inteligente FinSight</strong>
+            <button id="hablar" style="background:#fff; color:#1D4ED8; border:0; border-radius:8px;
+                    padding:7px 12px; font-weight:700; cursor:pointer;">Reproducir explicación</button>
+          </div>
+          <p style="font-size:12px; line-height:1.5; margin:10px 0 0; color:#DBEAFE;">{escape(texto)}</p>
+        </div>
+        <script>
+          const textoVoz = {seguro};
+          document.getElementById('hablar').addEventListener('click', function () {{
+            if (!('speechSynthesis' in window)) {{
+              alert('Tu navegador no soporta síntesis de voz.');
+              return;
+            }}
+            speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(textoVoz);
+            utterance.lang = 'es-ES';
+            utterance.rate = 1.02;
+            utterance.pitch = 1;
+            const voces = speechSynthesis.getVoices();
+            const vozEspanola = voces.find(v => v.lang.toLowerCase().startsWith('es'));
+            if (vozEspanola) utterance.voice = vozEspanola;
+            speechSynthesis.speak(utterance);
+          }});
+        </script>
+        """,
+        height=180,
+    )
+
+
+def _renderizar_asistente(ctx: dict) -> None:
+    """Panel del asistente inteligente con chat y narración por voz."""
+    _seccion(
+        "Asistente con voz inteligente",
+        "Haz preguntas sobre el panel: el asistente 've' los indicadores y te los explica también en voz alta.",
+    )
+
+    if "chat_asistente" not in st.session_state or not st.session_state["chat_asistente"]:
+        st.session_state["chat_asistente"] = [
+            {"rol": "asistente", "texto": resumen_plataforma(ctx)}
+        ]
+
+    for mensaje in st.session_state["chat_asistente"][-8:]:
+        clase = "usuario" if mensaje["rol"] == "usuario" else "asistente"
+        quien = "Tú" if clase == "usuario" else "Asistente FinSight"
+        st.html(
+            f'<div class="chat-bubble {clase}"><strong>{quien}:</strong> '
+            f'{escape(mensaje["texto"])}</div>'
+        )
+
+    pregunta = st.text_input(
+        "Pregunta al asistente",
+        key="pregunta_asistente",
+        placeholder="Ej. ¿Cuál es el riesgo del grupo?",
+    )
+    if st.button("Enviar pregunta", type="primary", width="stretch"):
+        if pregunta.strip():
+            respuesta = responder(pregunta, ctx)
+            st.session_state["chat_asistente"].extend(
+                [
+                    {"rol": "usuario", "texto": pregunta.strip()},
+                    {"rol": "asistente", "texto": respuesta},
+                ]
+            )
+            st.rerun()
+
+    st.caption("Preguntas rápidas:")
+    columnas = st.columns(4)
+    for indice, texto in enumerate(sugerencias()):
+        with columnas[indice % 4]:
+            if st.button(texto, width="stretch"):
+                st.session_state["pregunta_asistente"] = texto
+                respuesta = responder(texto, ctx)
+                st.session_state["chat_asistente"].extend(
+                    [
+                        {"rol": "usuario", "texto": texto},
+                        {"rol": "asistente", "texto": respuesta},
+                    ]
+                )
+                st.rerun()
+
+    _reproductor_voz(st.session_state["chat_asistente"][-1]["texto"])
+
+
+def _renderizar_panel(usuario: UsuarioSesion) -> None:
+    """Renderiza el panel analítico completo para el usuario autenticado."""
     _inicializar_sesion()
-    st.html(ESTILO)
 
     df: pd.DataFrame = st.session_state["df"]
     portafolio = st.session_state["portafolio"]
@@ -375,19 +660,39 @@ def main() -> None:
     with st.sidebar:
         st.html(
             '<div class="brand"><div class="brand-mark">F</div>'
-            '<div><strong>FinSight</strong><small>Student Finance Analytics</small></div></div>'
+            '<div><strong>FinSight</strong><small>Panel Inteligente</small></div></div>'
         )
-        st.subheader("Configuración")
-        ruta = st.text_input("Ruta del CSV", value=st.session_state.get("ruta_activa", str(RUTA_DATASET_DEFECTO)))
-        if st.button("Cargar / actualizar datos", width="stretch"):
-            _cargar_en_sesion(ruta, regenerar=False)
-            st.rerun()
-        if st.button("Generar dataset de ejemplo", width="stretch"):
-            _cargar_en_sesion(ruta, regenerar=True)
+        st.html(
+            f'<div class="user-card"><strong>{usuario.nombre_completo}</strong>'
+            f'<span>@{usuario.usuario} · {usuario.rol}</span></div>'
+        )
+        if st.button("Cerrar sesión", width="stretch"):
+            st.session_state.pop("usuario_sesion", None)
             st.rerun()
 
         st.divider()
-        st.subheader("Filtros")
+        st.subheader("Fuente de datos")
+        archivo_subido = st.file_uploader("Subir CSV propio (Kaggle)", type=["csv"])
+        if archivo_subido is not None:
+            if st.button("Analizar CSV subido", type="primary", width="stretch"):
+                ruta_tmp = Path(tempfile.gettempdir()) / f"finsight_{archivo_subido.name}"
+                ruta_tmp.write_bytes(archivo_subido.getvalue())
+                _cargar_en_sesion(ruta_tmp, regenerar=False)
+                st.success(f"CSV cargado: {archivo_subido.name}")
+                st.rerun()
+
+        ruta = st.text_input("Ruta local del CSV", value=st.session_state.get("ruta_activa", str(RUTA_DATASET_DEFECTO)))
+        if st.button("Cargar / actualizar datos", width="stretch"):
+            _cargar_en_sesion(ruta, regenerar=False)
+            st.success(f"Dataset cargado: {ruta}")
+            st.rerun()
+        if st.button("Regenerar dataset de ejemplo", width="stretch"):
+            _cargar_en_sesion(RUTA_DATASET_DEFECTO, regenerar=True)
+            st.success("Dataset de ejemplo regenerado.")
+            st.rerun()
+
+        st.divider()
+        st.subheader("Filtros dinámicos")
         carreras = sorted(df["major"].unique().tolist()) if not df.empty else []
         anios = sorted(df["year_in_school"].unique().tolist()) if not df.empty else []
         carreras_sel = st.multiselect("Carrera", carreras, default=carreras)
@@ -396,9 +701,7 @@ def main() -> None:
             "Estado financiero", list(COLORES_ESTADO), default=list(COLORES_ESTADO)
         )
         solo_deficit = st.checkbox("Solo estudiantes en déficit", value=False)
-        st.caption("Los filtros impactan todas las pestañas analíticas.")
-        st.divider()
-        st.caption("Python · Pandas · NumPy · Matplotlib · Streamlit")
+        st.caption("Python · POO · Funcional · Lógico · Pandas · NumPy")
 
     df_filtrado = filtrar_dataframe(df)
     if carreras_sel:
@@ -411,30 +714,40 @@ def main() -> None:
         df_filtrado = df_filtrado[df_filtrado["ahorro_neto"] < 0]
     ids_visibles = set(df_filtrado["id_estudiante"]) if not df_filtrado.empty else set()
 
-    _hero(reporte)
+    subtitulo = (
+        f'<div style="margin-top:.55rem; font-size:.78rem; color:{SLATE};">'
+        f'Sesión activa: <strong>{usuario.nombre_completo} ({usuario.rol})</strong> · '
+        f'Fuente: <strong>{reporte.ruta_archivo}</strong> · {reporte.registros_validos} registros · '
+        f'{reporte.valores_nulos_corregidos} nulos corregidos · '
+        f'{reporte.valores_negativos_corregidos} negativos ajustados</div>'
+    )
+    _hero(subtitulo_extra=subtitulo)
 
     metricas = calcular_metricas_numpy(df_filtrado)
     resumen_funcional = calcular_resumen_reduce(portafolio.estudiantes)
+    contexto_asistente = construir_contexto(df_filtrado, informe, metricas)
     kpis = st.columns(5)
     contenidos = [
-        ("Estudiantes", str(metricas["n"]), "Registros analizados", "usuarios", AZUL, "#EFF6FF"),
-        ("Ingreso promedio", f"${metricas['ingreso_media']:,.0f}", "Incluye ayuda financiera", "ingreso", VERDE, "#DCFCE7"),
+        ("Estudiantes", str(metricas["n"]), "Registros filtrados", "usuarios", AZUL, "#EFF6FF"),
+        ("Ingreso promedio", f"${metricas['ingreso_media']:,.0f}", "Incluye beca/ayuda", "ingreso", VERDE, "#DCFCE7"),
         ("Ahorro promedio", f"${metricas['ahorro_media']:,.0f}", "Saldo mensual neto", "ahorro", CIAN, "#ECFEFF"),
-        ("% en déficit", f"{metricas['pct_deficit']:.1f}%", "Gastan más de lo que ingresan", "alerta", ROJO, "#FEE2E2"),
+        ("% en déficit", f"{metricas['pct_deficit']:.1f}%", "Gastan más que su ingreso", "alerta", ROJO, "#FEE2E2"),
         ("Riesgo promedio", f"{informe.riesgo_promedio:.1f}/100", "Índice inteligente", "objetivo", AMARILLO, "#FEF3C7"),
     ]
     for columna, (label, valor, nota, icono, acento, suave) in zip(kpis, contenidos):
         with columna:
             st.html(_kpi(label, valor, nota, icono, acento, suave))
 
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs(
         [
-            " Resumen ejecutivo",
-            " Datos y filtros",
-            " Diagnósticos lógicos",
-            " Analítica inteligente",
-            " Simulador de ahorro",
-            " Gráficos",
+            "Resumen ejecutivo",
+            "Datos y filtros",
+            "Diagnósticos lógicos",
+            "Analítica inteligente",
+            "Evaluador personal",
+            "Simulador y Gráficos",
+            "¿Qué significa?",
+            "Asistente de voz",
         ]
     )
 
@@ -444,7 +757,8 @@ def main() -> None:
             f'<div class="insight" style="--accent:{AZUL}">'
             f'<strong>Ingreso total acumulado:</strong> ${resumen_funcional["ingresos_totales"]:,.2f} &nbsp;·&nbsp; '
             f'<strong>Gasto total:</strong> ${resumen_funcional["gastos_totales"]:,.2f} &nbsp;·&nbsp; '
-            f'<strong>Ahorro neto global:</strong> ${resumen_funcional["ahorro_neto_total"]:,.2f}</div>'
+            f'<strong>Ahorro neto global:</strong> ${resumen_funcional["ahorro_neto_total"]:,.2f} &nbsp;·&nbsp; '
+            f'<strong>Correlación ingreso-ahorro:</strong> {metricas["correlacion_ingreso_ahorro"]:.3f}</div>'
         )
         col_a, col_b = st.columns(2)
         with col_a:
@@ -452,26 +766,35 @@ def main() -> None:
         with col_b:
             st.altair_chart(_grafico_riesgo(informe), width="stretch")
 
-        _seccion("Distribución del gasto", "Promedio mensual y participación por categoría")
+        col_c, col_d = st.columns(2)
         tabla_cat = tabla_gastos_por_categoria(df_filtrado)
-        st.altair_chart(_grafico_categorias(tabla_cat), width="stretch")
+        with col_c:
+            st.altair_chart(_grafico_categorias(tabla_cat), width="stretch")
+        with col_d:
+            st.altair_chart(_grafico_dispersion(df_filtrado), width="stretch")
 
-        _seccion("Conclusiones del sistema", "Hallazgos automáticos generados por el motor inteligente")
+        _seccion("Conclusiones automáticas del sistema", "Hallazgos generados por el motor inteligente")
         for indice, conclusion in enumerate(informe.recomendaciones_globales()):
             acento = [AZUL, CIAN, VERDE, AMARILLO][indice % 4]
             st.html(f'<div class="insight" style="--accent:{acento}">{conclusion}</div>')
 
     with tab2:
         _seccion("Dataset enriquecido", "Registros procesados con todas las variables derivadas")
-        st.dataframe(df_filtrado, width="stretch", height=430)
+        st.dataframe(df_filtrado, width="stretch", height=400)
         st.download_button(
-            "Descargar filtro actual (CSV)",
+            "Descargar vista filtrada (CSV)",
             data=df_filtrado.to_csv(index=False).encode("utf-8"),
-            file_name="filtro_actual.csv",
+            file_name="finsight_filtro_actual.csv",
             mime="text/csv",
         )
-        _seccion("Resumen por carrera", "Métricas agregadas ordenadas por tasa de ahorro")
-        st.dataframe(resumen_por_carrera(df_filtrado), width="stretch")
+        c_car, c_anio = st.columns(2)
+        with c_car:
+            _seccion("Resumen por carrera", "Ordenado por tasa de ahorro")
+            st.dataframe(resumen_por_carrera(df_filtrado), width="stretch", hide_index=True)
+        with c_anio:
+            _seccion("Resumen por año y método de pago", "Segmentación con Pandas groupby")
+            st.dataframe(resumen_por_anio(df_filtrado), width="stretch", hide_index=True)
+            st.dataframe(resumen_por_metodo_pago(df_filtrado), width="stretch", hide_index=True)
 
     with tab3:
         _seccion("Diagnóstico basado en reglas", "Motor lógico R01–R08 sobre la regla 50/30/20")
@@ -482,10 +805,9 @@ def main() -> None:
             if est:
                 diagnostico = motor.diagnosticar(est)
                 color = COLORES_ESTADO.get(diagnostico.estado_salud, SLATE)
-                suave = color + "1A"
                 st.html(
                     f'<div class="insight" style="--accent:{color}">'
-                    f'{_pill(diagnostico.estado_salud, color, suave)} &nbsp; '
+                    f'{_pill(diagnostico.estado_salud, color, color + "1A")} &nbsp; '
                     f'<strong>Estudiante #{est.id_estudiante}</strong> · {est.carrera} ({est.anio_estudio})'
                     f'</div>'
                 )
@@ -502,7 +824,7 @@ def main() -> None:
             st.info("No hay estudiantes cargados.")
 
     with tab4:
-        _seccion("Perfiles de riesgo", "Puntaje 0–100, anomalías y planes de acción priorizados")
+        _seccion("Perfiles de riesgo", "Puntaje 0–100, anomalías IQR y planes de acción priorizados")
         perfiles = sorted(informe.perfiles, key=lambda p: p.puntaje_riesgo, reverse=True)
         perfiles = [p for p in perfiles if p.id_estudiante in ids_visibles]
         if perfiles:
@@ -510,7 +832,6 @@ def main() -> None:
                 "Estudiante (ordenado por riesgo)", perfiles, format_func=lambda p: p.resumen()
             )
             st.html(_gauge(perfil_sel))
-            color = COLOR_RIESGO[perfil_sel.nivel_riesgo]
             col_x, col_y, col_z = st.columns(3)
             with col_x:
                 st.metric("Puntaje de riesgo", f"{perfil_sel.puntaje_riesgo:.1f}/100")
@@ -518,8 +839,7 @@ def main() -> None:
                 st.metric("Meta de ahorro", f"${perfil_sel.meta_ahorro_mensual:,.2f}/mes")
             with col_z:
                 st.metric("Fondo de emergencia", f"${perfil_sel.fondo_emergencia_objetivo:,.2f}")
-            st.caption(f"Tiempo estimado para conformar el fondo: **{perfil_sel.meses_para_fondo} meses**")
-            st.write("**Factores de riesgo:**", perfil_sel.factores)
+            st.caption(f"Tiempo estimado para conformar el fondo: **{perfil_sel.meses_para_fondo or 'N/A'} meses**")
 
             _seccion("Plan de acción priorizado", "Ordenado por impacto mensual estimado")
             for accion in perfil_sel.plan_accion:
@@ -548,6 +868,7 @@ def main() -> None:
                         ]
                     ),
                     width="stretch",
+                    hide_index=True,
                 )
             else:
                 st.info("No se detectaron gastos atípicos para este estudiante.")
@@ -555,6 +876,91 @@ def main() -> None:
             st.info("No hay perfiles que coincidan con los filtros actuales.")
 
     with tab5:
+        _seccion(
+            "Evaluador personal en vivo",
+            "Ingresa tus ingresos y gastos mensuales para recibir diagnóstico lógico, puntaje de riesgo y plan de ahorro.",
+        )
+        with st.form("form_evaluador_personal"):
+            c1, c2, c3, c4 = st.columns(4)
+            with c1:
+                p_carrera = st.text_input("Carrera", value="Computer Science")
+            with c2:
+                p_anio = st.selectbox("Año académico", ["Freshman", "Sophomore", "Junior", "Senior"])
+            with c3:
+                p_metodo = st.selectbox("Método de pago", ["Debit Card", "Credit Card", "Mobile Payment App", "Cash"])
+            with c4:
+                p_edad = st.number_input("Edad", min_value=16, max_value=70, value=20)
+
+            i1, i2 = st.columns(2)
+            with i1:
+                p_ingreso = st.number_input("Ingreso mensual (USD)", min_value=0.0, value=950.0, step=50.0)
+            with i2:
+                p_ayuda = st.number_input("Beca o ayuda financiera (USD)", min_value=0.0, value=250.0, step=50.0)
+
+            st.caption("Gastos mensuales por categoría (USD):")
+            cols_g = st.columns(3)
+            valores_gasto: dict[str, float] = {}
+            defecto_g = {
+                "housing": 420.0,
+                "food": 230.0,
+                "transportation": 80.0,
+                "books_supplies": 60.0,
+                "entertainment": 120.0,
+                "personal_care": 50.0,
+                "technology": 75.0,
+                "health_wellness": 55.0,
+                "miscellaneous": 40.0,
+            }
+            for idx, cat in enumerate(CATEGORIAS_GASTO):
+                with cols_g[idx % 3]:
+                    valores_gasto[cat] = st.number_input(
+                        NOMBRES_CATEGORIAS_ES[cat],
+                        min_value=0.0,
+                        value=defecto_g[cat],
+                        step=10.0,
+                        key=f"eval_{cat}",
+                    )
+            evaluar_btn = st.form_submit_button("Evaluar mis finanzas ahora", type="primary", width="stretch")
+
+        if evaluar_btn:
+            personal = Estudiante(
+                id_estudiante=999,
+                edad=int(p_edad),
+                genero="No especificado",
+                anio_estudio=p_anio,
+                carrera=p_carrera.strip() or "General",
+                ingreso_mensual=float(p_ingreso),
+                ayuda_financiera=float(p_ayuda),
+                matricula=0.0,
+                gastos=valores_gasto,
+                metodo_pago=p_metodo,
+            )
+            diag_p = motor.diagnosticar(personal)
+            perfil_p = evaluar_estudiante(personal, df)
+            st.session_state["ultimo_personal"] = (personal, diag_p, perfil_p)
+
+        if "ultimo_personal" in st.session_state:
+            personal, diag_p, perfil_p = st.session_state["ultimo_personal"]
+            st.html(_gauge(perfil_p))
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Ingreso total", f"${personal.ingreso_total:,.2f}")
+            m2.metric("Gasto mensual", f"${personal.gasto_mensual:,.2f}")
+            m3.metric("Ahorro neto", f"${personal.ahorro_neto:,.2f}", f"{diag_p.tasa_ahorro_pct:.1f}%")
+            m4.metric("Estado", diag_p.estado_salud)
+
+            st.code(formatear_diagnostico(personal, diag_p), language="text")
+            for accion in perfil_p.plan_accion:
+                esfuerzo_color = {"BAJO": VERDE, "MEDIO": AMARILLO, "ALTO": ROJO}[accion.esfuerzo]
+                st.html(
+                    f'<div class="accion">'
+                    f'<div class="accion-head"><span class="accion-titulo">'
+                    f'{accion.orden}. {accion.titulo}</span>'
+                    f'<span class="accion-impacto">${accion.impacto_usd_mensual:,.2f}/mes &nbsp; '
+                    f'{_pill(accion.esfuerzo, esfuerzo_color, esfuerzo_color + "1A")}</span></div>'
+                    f'<div class="accion-desc">{accion.descripcion}</div></div>'
+                )
+
+    with tab6:
         _seccion("Simulador de ahorro compuesto", "Proyección vectorizada con NumPy")
         col_i, col_j, col_k = st.columns(3)
         with col_i:
@@ -567,15 +973,13 @@ def main() -> None:
         if proy["meses"]:
             st.altair_chart(_grafico_proyeccion(proy), width="stretch")
             c1, c2 = st.columns(2)
-            with c1:
-                st.metric("Acumulado final", f"${proy['con_interes'][-1]:,.2f}")
-            with c2:
-                st.metric("Ganancia por intereses", f"${proy['ganancia_intereses']:,.2f}")
+            c1.metric("Acumulado final", f"${proy['con_interes'][-1]:,.2f}")
+            c2.metric("Ganancia por intereses", f"${proy['ganancia_intereses']:,.2f}")
         else:
             st.info("Ingrese un aporte mensual mayor a cero.")
 
-    with tab6:
-        _seccion("Visualizaciones", "Gráficos estadísticos generados con Matplotlib")
+        st.divider()
+        _seccion("Gráficos estadísticos (Matplotlib)", "Reportes gráficos listos para descarga o presentación")
         rutas = generar_todos_los_graficos(
             df, tabla_gastos_por_categoria(df), resumen_por_carrera(df)
         )
@@ -583,9 +987,31 @@ def main() -> None:
             st.info("No hay datos para generar gráficos.")
         for indice, ruta_grafico in enumerate(rutas):
             with st.container(border=True):
-                st.image(str(ruta_grafico), caption=f"{indice + 1:02d} · {ruta_grafico.stem.replace('_', ' ').title()}", width="stretch")
+                st.image(
+                    str(ruta_grafico),
+                    caption=f"{indice + 1:02d} · {ruta_grafico.stem.replace('_', ' ').title()}",
+                    width="stretch",
+                )
 
-    st.html('<div class="footer">FinSight · Proyecto final de Lenguaje de Programación · Python multiparadigma</div>')
+    with tab7:
+        _renderizar_apartado_significado()
+
+    with tab8:
+        _renderizar_asistente(contexto_asistente)
+
+    st.html('<div class="footer">FinSight · Plataforma Inteligente de Finanzas Estudiantiles · Python Multiparadigma</div>')
+
+
+def main() -> None:
+    """Controla el flujo entre la pantalla de Login y el Panel conectado."""
+    st.html(ESTILO)
+    gestor = GestorUsuarios()
+    usuario_sesion: UsuarioSesion | None = st.session_state.get("usuario_sesion")
+
+    if usuario_sesion is None:
+        _pantalla_login(gestor)
+    else:
+        _renderizar_panel(usuario_sesion)
 
 
 if __name__ == "__main__":

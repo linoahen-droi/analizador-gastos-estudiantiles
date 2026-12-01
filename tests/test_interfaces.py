@@ -1,4 +1,4 @@
-"""Pruebas de humo de las interfaces web (Streamlit) y de escritorio (Tkinter)."""
+"""Pruebas de humo de las interfaces web (Streamlit con Login) y de escritorio (Tkinter)."""
 
 from pathlib import Path
 
@@ -8,7 +8,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[1]
 
 
-def test_app_streamlit_se_ejecuta_sin_excepciones(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_app_streamlit_login_y_conexion_panel(monkeypatch: pytest.MonkeyPatch) -> None:
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
 
@@ -17,9 +17,19 @@ def test_app_streamlit_se_ejecuta_sin_excepciones(monkeypatch: pytest.MonkeyPatc
     app.run()
 
     assert not app.exception, [str(e.value) for e in app.exception]
-    assert len(app.tabs) == 6
+    # Sin sesión iniciada debe mostrar pantalla de login (2 pestañas: Iniciar sesión / Crear cuenta)
+    assert len(app.tabs) == 2
+
+    # Botón de acceso rápido conecta directamente con el panel completo
+    boton_admin = next(b for b in app.button if "Admin" in b.label)
+    boton_admin.click()
+    app.run()
+
+    assert not app.exception, [str(e.value) for e in app.exception]
+    assert "usuario_sesion" in app.session_state
+    assert len(app.tabs) == 8
     assert len(app.metric) >= 5
-    assert len(app.dataframe) >= 2
+    assert len(app.dataframe) >= 3
 
 
 def test_app_tkinter_construye_y_actualiza_vistas(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,3 +7,6 @@ output/graficos/*.png
 output/reportes/*
 !output/graficos/.gitkeep
 !output/reportes/.gitkeep
+data/usuarios.json
+logs/
+*.log
