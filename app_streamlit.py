@@ -124,15 +124,6 @@ ESTILO = f"""
   padding:1.55rem 2rem;
 }}
 .hero-login p {{ font-size:.98rem; color:#EFF6FF; }}
-.hero-emoji {{ position:absolute; right:2.2rem; top:1.1rem; display:flex; gap:.5rem; }}
-.hero-emoji span {{
-  font-size:1.8rem; display:inline-block; animation:flotar 3.5s ease-in-out infinite;
-  filter:drop-shadow(0 6px 10px rgba(0,0,0,.18));
-}}
-.hero-emoji span:nth-child(2) {{ animation-delay:.4s; }}
-.hero-emoji span:nth-child(3) {{ animation-delay:.8s; }}
-.hero-emoji span:nth-child(4) {{ animation-delay:1.2s; }}
-@keyframes flotar {{ 0%,100% {{ transform:translateY(0) rotate(-3deg); }} 50% {{ transform:translateY(-9px) rotate(3deg); }} }}
 
 .demo-grid {{ display:grid; gap:.65rem; }}
 .demo-card {{
@@ -284,8 +275,7 @@ def _hero(titulo_extra: str = "", subtitulo_extra: str = "", modo_login: bool = 
         contenido = """
         <div class="hero hero-login">
           <h1>FinSight <span>|</span> Plataforma Inteligente de Gastos Estudiantiles</h1>
-          <p>✨ Entra y descubre en segundos cuánto puedes ahorrar este mes.</p>
-          <div class="hero-emoji"><span>🎓</span><span>💡</span><span>📊</span><span>✨</span></div>
+          <p>Entra y descubre en segundos cuánto puedes ahorrar este mes.</p>
         </div>
         """
     else:
