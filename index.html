@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinSight · Plataforma Inteligente de Gastos Estudiantiles</title>
+<style>
+  :root { --navy:#0F172A; --blue:#1D4ED8; --cyan:#0891B2; --green:#16A34A; --slate:#64748B; --border:#E2E8F0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Segoe UI',system-ui,sans-serif; background:#F8FAFC; color:var(--navy); line-height:1.6; }
+  header { background:linear-gradient(120deg,#0F172A,#1D4ED8 60%,#0891B2); color:#fff; padding:48px 24px 70px; text-align:center; }
+  header .badge { display:inline-block; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); padding:6px 14px; border-radius:99px; font-size:.75rem; letter-spacing:.12em; font-weight:700; text-transform:uppercase; }
+  header h1 { font-size:clamp(2rem,5vw,3.2rem); margin:16px 0 8px; letter-spacing:-.03em; }
+  header h1 span { color:#93C5FD; }
+  header p { max-width:760px; margin:0 auto; color:#DBEAFE; font-size:1.05rem; }
+  header .tags { margin-top:20px; }
+  header .tags span { display:inline-block; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); padding:5px 12px; border-radius:8px; font-size:.78rem; margin:3px; }
+  main { max-width:1080px; margin:-40px auto 60px; padding:0 20px; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:16px; padding:26px; margin-bottom:20px; box-shadow:0 12px 32px -24px rgba(15,23,42,.5); }
+  h2 { font-size:1.45rem; margin:0 0 14px; letter-spacing:-.02em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+  .feature { border-left:4px solid var(--blue); background:#F8FAFC; border-radius:12px; padding:14px 16px; }
+  .feature b { display:block; margin-bottom:4px; }
+  .feature span { font-size:.9rem; color:#475569; }
+  .galeria { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+  .galeria figure { margin:0; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#fff; }
+  .galeria img { width:100%; display:block; }
+  .galeria figcaption { padding:10px 14px; font-size:.85rem; color:var(--slate); }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th,td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); }
+  th { color:var(--blue); }
+  code { background:#EFF6FF; color:var(--blue); padding:2px 6px; border-radius:5px; }
+  pre { background:#0F172A; color:#E2E8F0; padding:16px; border-radius:12px; overflow:auto; font-size:.85rem; }
+  .boton { display:inline-block; background:var(--blue); color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:700; margin:6px 6px 0 0; }
+  .boton.secundario { background:#EFF6FF; color:var(--blue); }
+  footer { text-align:center; color:var(--slate); font-size:.82rem; padding:24px; border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">Proyecto final · Lenguaje de programación</span>
+  <h1>FinSight <span>|</span> Gastos Estudiantiles</h1>
+  <p>Plataforma inteligente en Python que analiza hábitos de gasto, detecta déficit, mide el riesgo financiero y genera planes de ahorro personalizados.</p>
+  <div class="tags"><span>POO + Funcional + Lógico</span><span>Pandas &amp; NumPy</span><span>Matplotlib</span><span>Streamlit</span><span>Login + Panel</span><span>Asistente con voz</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>🙂 Lo que incluye el sistema</h2>
+    <div class="grid">
+      <div class="feature"><b>Login y registro</b><span>Acceso seguro con contraseñas PBKDF2 + salt y acceso rápido al panel.</span></div>
+      <div class="feature"><b>Panel con 8 pestañas</b><span>Resumen, datos, diagnósticos lógicos, riesgo, evaluador personal, simulador, guía y asistente.</span></div>
+      <div class="feature"><b>Asistente con voz</b><span>Preguntas en lenguaje natural sobre los datos y respuestas narradas por el navegador.</span></div>
+      <div class="feature"><b>Analítica inteligente</b><span>Puntaje de riesgo 0–100, anomalías IQR y planes de acción priorizados.</span></div>
+      <div class="feature"><b>Paradigmas integrados</b><span>Orientado a objetos, funcional y lógico con reglas R01–R08.</span></div>
+      <div class="feature"><b>Pruebas automáticas</b><span>34 pruebas con pytest que validan modelos, reglas, análisis e interfaces.</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📊 Resultados visuales</h2>
+    <div class="galeria">
+      <figure><img src="assets/01_gasto_promedio_categoria.png" alt="Gasto por categoría"><figcaption>1. Gasto promedio por categoría</figcaption></figure>
+      <figure><img src="assets/02_comparativa_por_carrera.png" alt="Comparativa por carrera"><figcaption>2. Comparativa financiera por carrera</figcaption></figure>
+      <figure><img src="assets/03_ingreso_vs_gasto_salud.png" alt="Ingreso vs gasto"><figcaption>3. Ingreso vs gasto por salud financiera</figcaption></figure>
+      <figure><img src="assets/04_salud_y_proyeccion_ahorro.png" alt="Salud y proyección"><figcaption>4. Salud financiera y proyección de ahorro</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🔐 Acceso de demostración</h2>
+    <table>
+      <tr><th>Usuario</th><th>Contraseña</th><th>Rol</th></tr>
+      <tr><td><code>admin</code></td><td><code>FinSight2026!</code></td><td>Administrador</td></tr>
+      <tr><td><code>estudiante</code></td><td><code>Ahorro2026!</code></td><td>Estudiante</td></tr>
+      <tr><td><code>docente</code></td><td><code>Evaluacion2026!</code></td><td>Evaluador</td></tr>
+    </table>
+    <p style="font-size:.9rem;color:var(--slate);">También hay botones de acceso rápido en la pantalla de login.</p>
+  </section>
+
+  <section class="card">
+    <h2>▶️ Cómo ejecutar el proyecto</h2>
+    <pre>git clone https://github.com/linoahen-droi/analizador-gastos-estudiantiles.git
+cd analizador-gastos-estudiantiles
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app_streamlit.py
+
+# O simplemente, en Windows:
+.\start.bat</pre>
+    <a class="boton" href="https://github.com/linoahen-droi/analizador-gastos-estudiantiles">Ver código en GitHub</a>
+    <a class="boton secundario" href="https://github.com/linoahen-droi/analizador-gastos-estudiantiles/blob/main/docs/GUIA_PARA_AMIGOS.md">Guía para amigos</a>
+  </section>
+</main>
+
+<footer>FinSight · Proyecto final de Lenguaje de Programación · Elaborado por linoahen-droi</footer>
+</body>
+</html>
